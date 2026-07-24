@@ -26,7 +26,7 @@ class CompanyController extends Controller
 
     public function update(Request $request, Company $company)
     {
-        abort_unless($company->user_id === $request->user()->id, 403);
+        $this->authorize('update', $company);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -40,7 +40,7 @@ class CompanyController extends Controller
 
     public function destroy(Request $request, Company $company)
     {
-        abort_unless($company->user_id === $request->user()->id, 403);
+        $this->authorize('delete', $company);
         $company->delete();
 
         return response()->json(['deleted' => true]);

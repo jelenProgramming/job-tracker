@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Application;
+use App\Models\ApplicationEvent;
+use App\Models\Company;
 use Illuminate\Http\Request;
 
 class ApplicationController extends Controller
@@ -31,12 +33,12 @@ class ApplicationController extends Controller
     public function store(Request $request)
     {
         $data = $this->validateApp($request);
-        $this->assertCompanyOwned($request, $data['company_id']);
+        $this->authorize('view', Company::findOrFail($data['company_id']));
 
         $app = $request->user()->applications()->create($data);
         $app->events()->create([
             'type' => 'status',
-            'note' => 'Added to tracker as “'.$app->status.'”',
+            'note' => 'Added to tracker as "'.$app->status.'"',
         ]);
 
         return response()->json($app->load('company', 'events'), 201);
@@ -44,16 +46,16 @@ class ApplicationController extends Controller
 
     public function show(Request $request, Application $application)
     {
-        $this->assertOwned($request, $application);
+        $this->authorize('view', $application);
 
         return response()->json($application->load('company', 'events'));
     }
 
     public function update(Request $request, Application $application)
     {
-        $this->assertOwned($request, $application);
+        $this->authorize('update', $application);
         $data = $this->validateApp($request);
-        $this->assertCompanyOwned($request, $data['company_id']);
+        $this->authorize('view', Company::findOrFail($data['company_id']));
 
         $oldStatus = $application->status;
         $application->update($data);
@@ -61,7 +63,7 @@ class ApplicationController extends Controller
         if ($oldStatus !== $application->status) {
             $application->events()->create([
                 'type' => 'status',
-                'note' => "Status: {$oldStatus} → {$application->status}",
+                'note' => "Status: {$oldStatus} -> {$application->status}",
             ]);
         }
 
@@ -70,7 +72,7 @@ class ApplicationController extends Controller
 
     public function updateStatus(Request $request, Application $application)
     {
-        $this->assertOwned($request, $application);
+        $this->authorize('update', $application);
 
         $data = $request->validate([
             'status' => ['required', 'in:wishlist,applied,interview,offer,rejected,accepted'],
@@ -81,7 +83,7 @@ class ApplicationController extends Controller
             $application->update(['status' => $data['status']]);
             $application->events()->create([
                 'type' => 'status',
-                'note' => "Status: {$old} → {$data['status']}",
+                'note' => "Status: {$old} -> {$data['status']}",
             ]);
         }
 
@@ -90,7 +92,7 @@ class ApplicationController extends Controller
 
     public function addEvent(Request $request, Application $application)
     {
-        $this->assertOwned($request, $application);
+        $this->authorize('update', $application);
 
         $data = $request->validate(['note' => ['required', 'string', 'max:500']]);
         $application->events()->create(['type' => 'note', 'note' => $data['note']]);
@@ -98,9 +100,30 @@ class ApplicationController extends Controller
         return response()->json($application->fresh()->load('company', 'events'));
     }
 
+    public function updateEvent(Request $request, Application $application, ApplicationEvent $event)
+    {
+        $this->authorize('update', $application);
+        abort_unless($event->application_id === $application->id, 404);
+
+        $data = $request->validate(['note' => ['required', 'string', 'max:500']]);
+        $event->update(['note' => $data['note']]);
+
+        return response()->json($application->fresh()->load('company', 'events'));
+    }
+
+    public function deleteEvent(Request $request, Application $application, ApplicationEvent $event)
+    {
+        $this->authorize('update', $application);
+        abort_unless($event->application_id === $application->id, 404);
+
+        $event->delete();
+
+        return response()->json($application->fresh()->load('company', 'events'));
+    }
+
     public function destroy(Request $request, Application $application)
     {
-        $this->assertOwned($request, $application);
+        $this->authorize('delete', $application);
         $application->delete();
 
         return response()->json(['deleted' => true]);
@@ -137,19 +160,5 @@ class ApplicationController extends Controller
             'applied_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string'],
         ]);
-    }
-
-    private function assertOwned(Request $request, Application $application): void
-    {
-        abort_unless($application->user_id === $request->user()->id, 403);
-    }
-
-    private function assertCompanyOwned(Request $request, int $companyId): void
-    {
-        abort_unless(
-            $request->user()->companies()->whereKey($companyId)->exists(),
-            403,
-            'That company is not yours.'
-        );
     }
 }

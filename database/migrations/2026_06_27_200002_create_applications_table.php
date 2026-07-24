@@ -13,6 +13,8 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
             $table->string('position');
+            // Known limitation: fixed DB enum, not a lookup table - simplest option for a
+            // fixed pipeline, but changing/adding stages later means a migration, not a row insert.
             $table->enum('status', ['wishlist', 'applied', 'interview', 'offer', 'rejected', 'accepted'])->default('wishlist');
             $table->string('location')->nullable();
             $table->string('salary')->nullable();

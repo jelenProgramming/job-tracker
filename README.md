@@ -1,18 +1,40 @@
-# Tracklr — API
+# Tracklr - API
 
-A job application tracker. Each user records the companies they're applying to,
-the roles, and moves each application through a pipeline (wishlist → applied →
-interview → offer → rejected / accepted). Every status change is logged to a
-per-application timeline. Built with Laravel + Sanctum.
+Laravel + Sanctum backend for a job application tracker. A user adds
+companies, tracks applications against them through a status pipeline
+(wishlist, applied, interview, offer, rejected/accepted), and gets a
+timeline entry every time something changes.
+
+The thing this repo actually cares about is authorization. Every mutating
+or reading endpoint is scoped to the authenticated user through Laravel
+Policies (`ApplicationPolicy`, `CompanyPolicy`) invoked with
+`$this->authorize(...)` - there's no hand-rolled "does this belong to me"
+check duplicated across controller methods. A full Pest suite exercises
+that boundary directly: for every application and company endpoint, a
+second user is spun up and asserted to get a 403, alongside the normal
+happy-path coverage (registration, login, status-change timeline writes,
+filtering, stats). Run it and see for yourself rather than taking the
+README's word for it.
 
 ## What it shows
 
 - Token auth with Laravel Sanctum (register / login / logout / me)
-- Two relations: Company → Applications, Application → ApplicationEvents (timeline)
+- Authorization via Laravel Policies, not inline ownership checks -
+  `ApplicationPolicy` and `CompanyPolicy`, registered in `AppServiceProvider`
+- Two relations: Company -> Applications, Application -> ApplicationEvents (timeline)
 - Filtering and search on the index endpoint (status, company, free text)
 - A status-change action that automatically writes a timeline event
+- Timeline events can be edited and deleted, not just appended
 - A funnel stats endpoint (count per status)
-- Per-user authorization throughout (403 on anything that isn't yours)
+- Pest feature tests covering auth, the authorization boundary, status
+  transitions, filtering, and stats
+
+## Known limitation
+
+`status` is a database enum (`wishlist`/`applied`/`interview`/`offer`/
+`rejected`/`accepted`). That's fine for a fixed pipeline but inflexible if
+custom stages are ever needed - a lookup table would be the next step, not
+done here.
 
 ## Endpoints
 
@@ -35,6 +57,8 @@ Authenticated (`Authorization: Bearer <token>`):
 | PUT    | `/api/applications/{id}`              | Update application                   |
 | PATCH  | `/api/applications/{id}/status`       | Change status (logs a timeline event)|
 | POST   | `/api/applications/{id}/events`       | Add a timeline note                  |
+| PATCH  | `/api/applications/{id}/events/{eventId}` | Edit a timeline note              |
+| DELETE | `/api/applications/{id}/events/{eventId}` | Delete a timeline note            |
 | DELETE | `/api/applications/{id}`              | Delete application                   |
 
 ## Run locally
@@ -47,6 +71,15 @@ touch database/database.sqlite
 php artisan migrate
 php artisan serve            # http://127.0.0.1:8000
 ```
+
+## Run the tests
+
+```bash
+php artisan test        # or ./vendor/bin/pest
+```
+
+`phpunit.xml` already points the test environment at an in-memory SQLite
+database, so no local database setup is needed to run the suite.
 
 ## Deploy to Railway
 
