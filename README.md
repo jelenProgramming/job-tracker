@@ -81,9 +81,24 @@ php artisan test        # or ./vendor/bin/pest
 `phpunit.xml` already points the test environment at an in-memory SQLite
 database, so no local database setup is needed to run the suite.
 
-## Deploy to Railway
+## Deploying
 
-Push to its own GitHub repo, deploy on Railway (uses `nixpacks.toml`). Set
-`APP_KEY` (`php artisan key:generate --show`), `APP_ENV=production`,
-`APP_DEBUG=false`. Add a Railway Postgres for persistent data. Then point the
-frontend's `VITE_API_URL` at the Railway URL.
+The included `Dockerfile` builds a PHP 8.3 image with `pdo_pgsql` and runs
+migrations on boot, so any host that takes a Dockerfile will work.
+
+Use managed Postgres rather than the SQLite default. An application tracker
+whose data resets on every redeploy is worse than useless, and a container
+filesystem does not persist.
+
+Environment variables to set on the host:
+
+| Variable | Value |
+|---|---|
+| `APP_KEY` | output of `php artisan key:generate --show` |
+| `APP_ENV` | `production` |
+| `APP_DEBUG` | `false` |
+| `DB_CONNECTION` | `pgsql` |
+| `DB_URL` | the provider's connection string, `sslmode=require` included |
+
+Then set the frontend's `VITE_API_URL` to the deployed URL, with no
+trailing slash.
