@@ -16,10 +16,7 @@ class CompanyController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'website' => ['nullable', 'string', 'max:255'],
-        ]);
+        $data = $this->validate_company($request);
 
         return response()->json($request->user()->companies()->create($data), 201);
     }
@@ -28,10 +25,7 @@ class CompanyController extends Controller
     {
         $this->authorize('update', $company);
 
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'website' => ['nullable', 'string', 'max:255'],
-        ]);
+        $data = $this->validate_company($request);
 
         $company->update($data);
 
@@ -44,5 +38,13 @@ class CompanyController extends Controller
         $company->delete();
 
         return response()->json(['deleted' => true]);
+    }
+
+    private function validate_company(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'website' => ['nullable', 'string', 'max:255'],
+        ]);
     }
 }
