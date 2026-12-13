@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\ApplicationEvent;
 use App\Models\Company;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ApplicationController extends Controller
 {
@@ -61,10 +62,7 @@ class ApplicationController extends Controller
         $application->update($data);
 
         if ($oldStatus !== $application->status) {
-            $application->events()->create([
-                'type' => 'status',
-                'note' => "Status: {$oldStatus} -> {$application->status}",
-            ]);
+            $this->log_status_change($application, $oldStatus, $application->status);
         }
 
         return response()->json($application->fresh()->load('company', 'events'));
@@ -75,16 +73,13 @@ class ApplicationController extends Controller
         $this->authorize('update', $application);
 
         $data = $request->validate([
-            'status' => ['required', 'in:wishlist,applied,interview,offer,rejected,accepted'],
+            'status' => ['required', Rule::in(Application::STATUSES)],
         ]);
 
         $old = $application->status;
         if ($old !== $data['status']) {
             $application->update(['status' => $data['status']]);
-            $application->events()->create([
-                'type' => 'status',
-                'note' => "Status: {$old} -> {$data['status']}",
-            ]);
+            $this->log_status_change($application, $old, $data['status']);
         }
 
         return response()->json($application->fresh()->load('company', 'events'));
@@ -136,9 +131,8 @@ class ApplicationController extends Controller
             ->groupBy('status')
             ->pluck('count', 'status');
 
-        $statuses = ['wishlist', 'applied', 'interview', 'offer', 'rejected', 'accepted'];
         $byStatus = [];
-        foreach ($statuses as $s) {
+        foreach (Application::STATUSES as $s) { // statuses with 0 applications still show up as 0
             $byStatus[$s] = (int) ($counts[$s] ?? 0);
         }
 
@@ -148,12 +142,20 @@ class ApplicationController extends Controller
         ]);
     }
 
+    private function log_status_change(Application $application, string $oldStatus, string $newStatus): void
+    {
+        $application->events()->create([
+            'type' => 'status',
+            'note' => "Status: {$oldStatus} -> {$newStatus}",
+        ]);
+    }
+
     private function validateApp(Request $request): array
     {
         return $request->validate([
             'company_id' => ['required', 'integer', 'exists:companies,id'],
             'position' => ['required', 'string', 'max:255'],
-            'status' => ['required', 'in:wishlist,applied,interview,offer,rejected,accepted'],
+            'status' => ['required', Rule::in(Application::STATUSES)],
             'location' => ['nullable', 'string', 'max:255'],
             'salary' => ['nullable', 'string', 'max:255'],
             'link' => ['nullable', 'string', 'max:255'],
