@@ -16,7 +16,7 @@ class ApplicationController extends Controller
         $search = $request->query('search');
 
         $apps = $request->user()->applications()
-            ->with('company')
+            ->with('company', 'events') // the frontend shows the timeline straight from this list
             ->withCount('events')
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($companyId, fn ($q) => $q->where('company_id', $companyId))

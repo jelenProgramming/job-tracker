@@ -146,3 +146,17 @@ test('creating an application logs an initial timeline event', function () {
         'note' => 'Added to tracker as "wishlist"',
     ]);
 });
+
+test('the applications list includes each application\'s timeline events', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create();
+    $application = Application::factory()->for($user)->for($company)->create();
+    $application->events()->create(['type' => 'note', 'note' => 'called HR']);
+
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/applications')
+        ->assertStatus(200)
+        ->assertJsonCount(1, '0.events')
+        ->assertJsonPath('0.events.0.note', 'called HR');
+});
