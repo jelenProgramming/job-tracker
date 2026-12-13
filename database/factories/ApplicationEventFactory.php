@@ -3,10 +3,11 @@
 namespace Database\Factories;
 
 use App\Models\Application;
+use App\Models\ApplicationEvent;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<\App\Models\ApplicationEvent>
+ * @extends Factory<ApplicationEvent>
  */
 class ApplicationEventFactory extends Factory
 {
