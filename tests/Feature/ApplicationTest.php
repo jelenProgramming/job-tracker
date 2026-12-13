@@ -74,6 +74,20 @@ test('applications list only includes the authenticated user\'s own records', fu
     $response->assertStatus(200)->assertJsonCount(1);
 });
 
+test('the list includes the company and the timeline of every application', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create(['name' => 'Acme']);
+    $application = Application::factory()->for($user)->for($company)->create();
+    $application->events()->create(['type' => 'note', 'note' => 'first contact']);
+
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/applications')
+        ->assertStatus(200)
+        ->assertJsonPath('0.company.name', 'Acme')
+        ->assertJsonPath('0.events.0.note', 'first contact');
+});
+
 test('the stats endpoint returns correct counts per status', function () {
     $user = User::factory()->create();
     $company = Company::factory()->for($user)->create();

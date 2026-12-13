@@ -14,7 +14,8 @@ class ApplicationController extends Controller
     // region applications
     public function index(Request $request)
     {
-        $query = $request->user()->applications()->with('company')->withCount('events');
+        // events are loaded too, the frontend shows the timeline straight from this list
+        $query = $request->user()->applications()->with('company', 'events');
 
         if ($request->filled('status')) {
             $query->where('status', $request->query('status'));
