@@ -65,7 +65,7 @@ class ApplicationController extends Controller
             $this->log_status_change($application, $oldStatus, $application->status);
         }
 
-        return response()->json($application->fresh()->load('company', 'events'));
+        return $this->timeline_response($application);
     }
 
     public function updateStatus(Request $request, Application $application)
@@ -82,7 +82,7 @@ class ApplicationController extends Controller
             $this->log_status_change($application, $old, $data['status']);
         }
 
-        return response()->json($application->fresh()->load('company', 'events'));
+        return $this->timeline_response($application);
     }
 
     public function addEvent(Request $request, Application $application)
@@ -92,7 +92,7 @@ class ApplicationController extends Controller
         $data = $request->validate(['note' => ['required', 'string', 'max:500']]);
         $application->events()->create(['type' => 'note', 'note' => $data['note']]);
 
-        return response()->json($application->fresh()->load('company', 'events'));
+        return $this->timeline_response($application);
     }
 
     public function updateEvent(Request $request, Application $application, ApplicationEvent $event)
@@ -103,7 +103,7 @@ class ApplicationController extends Controller
         $data = $request->validate(['note' => ['required', 'string', 'max:500']]);
         $event->update(['note' => $data['note']]);
 
-        return response()->json($application->fresh()->load('company', 'events'));
+        return $this->timeline_response($application);
     }
 
     public function deleteEvent(Request $request, Application $application, ApplicationEvent $event)
@@ -113,7 +113,7 @@ class ApplicationController extends Controller
 
         $event->delete();
 
-        return response()->json($application->fresh()->load('company', 'events'));
+        return $this->timeline_response($application);
     }
 
     public function destroy(Request $request, Application $application)
@@ -148,6 +148,11 @@ class ApplicationController extends Controller
             'type' => 'status',
             'note' => "Status: {$oldStatus} -> {$newStatus}",
         ]);
+    }
+
+    private function timeline_response(Application $application)
+    {
+        return response()->json($application->fresh()->load('company', 'events'));
     }
 
     private function validateApp(Request $request): array
