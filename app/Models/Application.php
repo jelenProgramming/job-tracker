@@ -11,6 +11,8 @@ class Application extends Model
 {
     use HasFactory;
 
+    public const STATUSES = ['wishlist', 'applied', 'interview', 'offer', 'rejected', 'accepted']; // same order as the enum in the migration
+
     protected $fillable = [
         'user_id', 'company_id', 'position', 'status',
         'location', 'salary', 'link', 'applied_date', 'notes',
