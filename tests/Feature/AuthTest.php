@@ -61,3 +61,27 @@ test('login fails with the wrong password', function () {
 
     $response->assertStatus(422)->assertJsonValidationErrors('email');
 });
+
+test('me returns the logged in user', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace']);
+    $token = $user->createToken('api')->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/me')
+        ->assertStatus(200)
+        ->assertJsonPath('name', 'Ada Lovelace');
+});
+
+test('logout deletes the token that was used', function () {
+    $user = User::factory()->create();
+    $token = $user->createToken('api')->plainTextToken;
+
+    $this->withToken($token)->postJson('/api/logout')->assertStatus(200);
+
+    expect($user->tokens()->count())->toBe(0);
+});
+
+test('a guest gets a 401 and not a crash', function () {
+    // no Accept: application/json header on purpose, the api still has to answer with a plain 401
+    $this->get('/api/me')->assertStatus(401);
+    $this->getJson('/api/applications')->assertStatus(401);
+});

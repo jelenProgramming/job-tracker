@@ -146,3 +146,116 @@ test('creating an application logs an initial timeline event', function () {
         'note' => 'Added to tracker as "wishlist"',
     ]);
 });
+
+test('the owner can see one application with its company and timeline', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create(['name' => 'Acme']);
+    $application = Application::factory()->for($user)->for($company)->create();
+    $application->events()->create(['type' => 'note', 'note' => 'phone call']);
+
+    Sanctum::actingAs($user);
+
+    $this->getJson("/api/applications/{$application->id}")
+        ->assertStatus(200)
+        ->assertJsonPath('company.name', 'Acme')
+        ->assertJsonPath('events.0.note', 'phone call');
+});
+
+test('creating an application validates the input', function () {
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->postJson('/api/applications', ['position' => '', 'status' => 'dreaming'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['company_id', 'position', 'status']);
+});
+
+test('updating an application with a new status logs it on the timeline', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create();
+    $application = Application::factory()->for($user)->for($company)->create(['status' => 'applied']);
+
+    Sanctum::actingAs($user);
+
+    $this->putJson("/api/applications/{$application->id}", [
+        'company_id' => $company->id,
+        'position' => 'Junior Developer',
+        'status' => 'interview',
+    ])->assertStatus(200)->assertJsonPath('position', 'Junior Developer');
+
+    $this->assertDatabaseHas('application_events', [
+        'application_id' => $application->id,
+        'note' => 'Status: applied -> interview',
+    ]);
+});
+
+test('applications can be searched by position or company name', function () {
+    $user = User::factory()->create();
+    $acme = Company::factory()->for($user)->create(['name' => 'Acme']);
+    $globex = Company::factory()->for($user)->create(['name' => 'Globex']);
+    Application::factory()->for($user)->for($acme)->create(['position' => 'Backend Developer']);
+    Application::factory()->for($user)->for($globex)->create(['position' => 'Designer']);
+
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/applications?search=backend')
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.position', 'Backend Developer');
+
+    $this->getJson('/api/applications?search=globex')
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.position', 'Designer');
+});
+
+test('search never shows another user\'s applications', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $otherCompany = Company::factory()->for($other)->create(['name' => 'Acme']);
+    Application::factory()->for($other)->for($otherCompany)->create(['position' => 'Developer']);
+
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/applications?search=acme')->assertJsonCount(0);
+});
+
+test('applications can be filtered by company', function () {
+    $user = User::factory()->create();
+    $acme = Company::factory()->for($user)->create();
+    $globex = Company::factory()->for($user)->create();
+    Application::factory()->for($user)->for($acme)->create();
+    Application::factory()->for($user)->for($globex)->create();
+
+    Sanctum::actingAs($user);
+
+    $this->getJson("/api/applications?company_id={$acme->id}")
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.company_id', $acme->id);
+});
+
+test('the owner can add a note to the timeline', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create();
+    $application = Application::factory()->for($user)->for($company)->create();
+
+    Sanctum::actingAs($user);
+
+    $this->postJson("/api/applications/{$application->id}/events", ['note' => 'Sent a follow-up email'])
+        ->assertStatus(200)
+        ->assertJsonPath('events.0.note', 'Sent a follow-up email');
+});
+
+test('an event can only be edited through the application it belongs to', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create();
+    $first = Application::factory()->for($user)->for($company)->create();
+    $second = Application::factory()->for($user)->for($company)->create();
+    $event = $first->events()->create(['type' => 'note', 'note' => 'original']);
+
+    Sanctum::actingAs($user);
+
+    $this->patchJson("/api/applications/{$second->id}/events/{$event->id}", ['note' => 'moved'])
+        ->assertStatus(404);
+    $this->deleteJson("/api/applications/{$second->id}/events/{$event->id}")
+        ->assertStatus(404);
+
+    $this->assertDatabaseHas('application_events', ['id' => $event->id, 'note' => 'original']);
+});
