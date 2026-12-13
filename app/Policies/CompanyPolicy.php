@@ -5,11 +5,9 @@ namespace App\Policies;
 use App\Models\Company;
 use App\Models\User;
 
+// same rule as ApplicationPolicy: a company belongs to the user who added it
 class CompanyPolicy
 {
-    /**
-     * Determine whether the user can view, update, or delete the company.
-     */
     public function view(User $user, Company $company): bool
     {
         return $company->user_id === $user->id;

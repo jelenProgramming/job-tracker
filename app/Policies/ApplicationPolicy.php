@@ -5,11 +5,9 @@ namespace App\Policies;
 use App\Models\Application;
 use App\Models\User;
 
+// you can only touch your own applications, everyone else gets a 403
 class ApplicationPolicy
 {
-    /**
-     * Determine whether the user can view, update, or delete the application.
-     */
     public function view(User $user, Application $application): bool
     {
         return $application->user_id === $user->id;

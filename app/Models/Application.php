@@ -11,6 +11,9 @@ class Application extends Model
 {
     use HasFactory;
 
+    // same order as the enum in the migration, the frontend shows them in this order too
+    public const STATUSES = ['wishlist', 'applied', 'interview', 'offer', 'rejected', 'accepted'];
+
     protected $fillable = [
         'user_id', 'company_id', 'position', 'status',
         'location', 'salary', 'link', 'applied_date', 'notes',
@@ -30,6 +33,6 @@ class Application extends Model
 
     public function events(): HasMany
     {
-        return $this->hasMany(ApplicationEvent::class)->latest();
+        return $this->hasMany(ApplicationEvent::class)->latest(); // newest first, that's how the timeline is shown
     }
 }

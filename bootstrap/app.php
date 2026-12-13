@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Foundation\Application;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
@@ -14,23 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Laravel builds the AuthenticationException with a redirect target,
-        // and resolving route('login') is what actually blew up: there is no
-        // such route in a token API. Returning null keeps it a plain 401.
+        // by default a guest gets redirected to route('login'), which doesn't exist in a token api,
+        // null means no redirect, just a 401
         $middleware->redirectGuestsTo(fn () => null);
-
-        //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // There is no login route to send a guest to: this is a token API with
-        // no session. Without this, an unauthenticated request that does not
-        // ask for JSON blows up with "Route [login] not defined" instead of
-        // answering 401.
-        $exceptions->render(function (AuthenticationException $e, Request $request) {
-            return response()->json(['message' => $e->getMessage()], 401);
-        });
-
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
-        );
+        // the frontend always wants json back, also for errors, even if it forgot the Accept header
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*'));
     })->create();
