@@ -89,7 +89,7 @@ database, so no local database setup is needed to run the suite.
 
 With Docker (any host that builds a Dockerfile, e.g. Render): the image runs
 migrations and then serves the app in-process through `router.php`
-(the comment there says why not `artisan serve`). Set the
+(the comment there says why not `artisan serve`); `start.sh` does the same on Railway. Set the
 `DB_*` / `DB_URL` variables for Postgres.
 
 ### Railway
