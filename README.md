@@ -1,40 +1,31 @@
 # JobTrack - API
 
-Laravel + Sanctum backend for a job application tracker. A user adds
-companies, tracks applications against them through a status pipeline
-(wishlist, applied, interview, offer, rejected/accepted), and gets a
-timeline entry every time something changes.
+Laravel + Sanctum backend for a job application tracker. You add companies,
+track applications against them through a status pipeline
+(wishlist, applied, interview, offer, rejected/accepted), and every change
+lands on a timeline for that application.
 
-The thing this repo actually cares about is authorization. Every mutating
-or reading endpoint is scoped to the authenticated user through Laravel
-Policies (`ApplicationPolicy`, `CompanyPolicy`) invoked with
-`$this->authorize(...)` - there's no hand-rolled "does this belong to me"
-check duplicated across controller methods. A full Pest suite exercises
-that boundary directly: for every application and company endpoint, a
-second user is spun up and asserted to get a 403, alongside the normal
-happy-path coverage (registration, login, status-change timeline writes,
-filtering, stats). Run it and see for yourself rather than taking the
-README's word for it.
+- Live app: https://job-tracker-web-fawn.vercel.app
+- Frontend (React + Vite): [jelenProgramming/job-tracker-web](https://github.com/jelenProgramming/job-tracker-web)
 
-## What it shows
+## Stack
 
-- Token auth with Laravel Sanctum (register / login / logout / me)
-- Authorization via Laravel Policies, not inline ownership checks -
-  `ApplicationPolicy` and `CompanyPolicy`, registered in `AppServiceProvider`
-- Two relations: Company -> Applications, Application -> ApplicationEvents (timeline)
-- Filtering and search on the index endpoint (status, company, free text)
-- A status-change action that automatically writes a timeline event
-- Timeline events can be edited and deleted, not just appended
-- A funnel stats endpoint (count per status)
-- Pest feature tests covering auth, the authorization boundary, status
-  transitions, filtering, and stats
+PHP 8.3, Laravel 13, Laravel Sanctum (token auth), SQLite locally / Postgres
+in production, Pest for tests.
 
-## Known limitation
+## What it does
 
-`status` is a database enum (`wishlist`/`applied`/`interview`/`offer`/
-`rejected`/`accepted`). That's fine for a fixed pipeline but inflexible if
-custom stages are ever needed - a lookup table would be the next step, not
-done here.
+- Register / login / logout with Sanctum tokens
+- Companies and applications, both scoped to the logged in user
+- Ownership is checked with Laravel Policies (`ApplicationPolicy`, `CompanyPolicy`),
+  so another user's records always answer with a 403
+- Filtering and search on the application list (status, company, free text)
+- Changing the status writes a timeline entry automatically; notes on the timeline
+  can be added, edited and deleted
+- A stats endpoint with the count per status (the funnel on the frontend)
+
+`status` is a database enum. That's fine for a fixed pipeline, but adding a
+custom stage would need a migration.
 
 ## Endpoints
 
@@ -42,24 +33,24 @@ Public: `POST /api/register`, `POST /api/login`
 
 Authenticated (`Authorization: Bearer <token>`):
 
-| Method | Path                                  | Purpose                              |
-|--------|---------------------------------------|--------------------------------------|
-| GET    | `/api/me`                             | Current user                         |
-| POST   | `/api/logout`                         | Revoke token                         |
-| GET    | `/api/stats`                          | Counts per status (funnel)           |
-| GET    | `/api/companies`                      | List companies                       |
-| POST   | `/api/companies`                      | Create company                       |
-| PUT    | `/api/companies/{id}`                 | Update company                       |
-| DELETE | `/api/companies/{id}`                 | Delete company                       |
-| GET    | `/api/applications`                   | List + filter (`?status=`, `?company_id=`, `?search=`) |
-| POST   | `/api/applications`                   | Create application                   |
-| GET    | `/api/applications/{id}`              | One application + timeline           |
-| PUT    | `/api/applications/{id}`              | Update application                   |
-| PATCH  | `/api/applications/{id}/status`       | Change status (logs a timeline event)|
-| POST   | `/api/applications/{id}/events`       | Add a timeline note                  |
-| PATCH  | `/api/applications/{id}/events/{eventId}` | Edit a timeline note              |
-| DELETE | `/api/applications/{id}/events/{eventId}` | Delete a timeline note            |
-| DELETE | `/api/applications/{id}`              | Delete application                   |
+| Method | Path                                      | Purpose                                                |
+|--------|-------------------------------------------|--------------------------------------------------------|
+| GET    | `/api/me`                                 | Current user                                           |
+| POST   | `/api/logout`                             | Revoke the current token                               |
+| GET    | `/api/stats`                              | Counts per status (funnel)                             |
+| GET    | `/api/companies`                          | List companies                                         |
+| POST   | `/api/companies`                          | Create company                                         |
+| PUT    | `/api/companies/{id}`                     | Update company                                         |
+| DELETE | `/api/companies/{id}`                     | Delete company (and its applications)                  |
+| GET    | `/api/applications`                       | List + filter (`?status=`, `?company_id=`, `?search=`) |
+| POST   | `/api/applications`                       | Create application                                     |
+| GET    | `/api/applications/{id}`                  | One application + timeline                             |
+| PUT    | `/api/applications/{id}`                  | Update application                                     |
+| PATCH  | `/api/applications/{id}/status`           | Change status (logs a timeline event)                  |
+| POST   | `/api/applications/{id}/events`           | Add a timeline note                                    |
+| PATCH  | `/api/applications/{id}/events/{eventId}` | Edit a timeline note                                   |
+| DELETE | `/api/applications/{id}/events/{eventId}` | Delete a timeline note                                 |
+| DELETE | `/api/applications/{id}`                  | Delete application                                     |
 
 ## Run locally
 
@@ -72,18 +63,24 @@ php artisan migrate
 php artisan serve            # http://127.0.0.1:8000
 ```
 
-## Run the tests
+Then start the [frontend](https://github.com/jelenProgramming/job-tracker-web)
+with `VITE_API_URL=http://127.0.0.1:8000`.
+
+## Tests
 
 ```bash
-php artisan test        # or ./vendor/bin/pest
+php artisan test
 ```
 
-`phpunit.xml` already points the test environment at an in-memory SQLite
-database, so no local database setup is needed to run the suite.
+Feature tests cover auth, CRUD for companies and applications, the timeline,
+and the ownership checks (a second user tries every endpoint and gets a 403).
+`phpunit.xml` uses an in-memory SQLite database, so no setup is needed.
 
-## Deploy to Railway
+## Deploy
 
-Push to its own GitHub repo, deploy on Railway (uses `nixpacks.toml`). Set
-`APP_KEY` (`php artisan key:generate --show`), `APP_ENV=production`,
-`APP_DEBUG=false`. Add a Railway Postgres for persistent data. Then point the
-frontend's `VITE_API_URL` at the Railway URL.
+The `Dockerfile` builds a production image and serves the app with PHP's
+built-in server through `router.php` (the comment in that file says why not
+`artisan serve`). Set `APP_KEY` (`php artisan key:generate --show`) and the
+database variables (`DB_CONNECTION`, `DB_URL`) on the host. The frontend's
+`VITE_API_URL` has to point at the deployed API, and the frontend's origin has
+to be in `config/cors.php`.
