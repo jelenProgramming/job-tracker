@@ -5,6 +5,10 @@ companies, tracks applications against them through a status pipeline
 (wishlist, applied, interview, offer, rejected/accepted), and gets a
 timeline entry every time something changes.
 
+- Live app: https://job-tracker-web-fawn.vercel.app
+- Frontend (React + Vite): [jelenProgramming/job-tracker-web](https://github.com/jelenProgramming/job-tracker-web)
+- Stack: PHP 8.3, Laravel 13, Sanctum, SQLite locally / Postgres in production, Pest
+
 The thing this repo actually cares about is authorization. Every mutating
 or reading endpoint is scoped to the authenticated user through Laravel
 Policies (`ApplicationPolicy`, `CompanyPolicy`) invoked with
@@ -81,7 +85,14 @@ php artisan test        # or ./vendor/bin/pest
 `phpunit.xml` already points the test environment at an in-memory SQLite
 database, so no local database setup is needed to run the suite.
 
-## Deploy to Railway
+## Deploy
+
+With Docker (any host that builds a Dockerfile, e.g. Render): the image runs
+migrations and then serves the app in-process through `router.php`
+(the comment there says why not `artisan serve`). Set the
+`DB_*` / `DB_URL` variables for Postgres.
+
+### Railway
 
 Push to its own GitHub repo, deploy on Railway (uses `nixpacks.toml`). Set
 `APP_KEY` (`php artisan key:generate --show`), `APP_ENV=production`,
