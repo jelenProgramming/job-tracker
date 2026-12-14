@@ -14,21 +14,19 @@ class ApplicationController extends Controller
 
     public function index(Request $request)
     {
-        $status = $request->query('status');
-        $companyId = $request->query('company_id');
-        $search = $request->query('search');
-
-        $apps = $request->user()->applications()
+        $apps = $this->filtered_applications($request)
             ->with('company', 'events') // the frontend shows the timeline straight from this list
             ->withCount('events')
-            ->when($status, fn ($q) => $q->where('status', $status))
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
-            ->when($search, fn ($q) => $q->where(function ($qq) use ($search) {
-                $qq->where('position', 'like', "%{$search}%")
-                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$search}%"));
-            }));
+            ->get();
 
-        return response()->json($this->sort_applications($apps, $request->query('sort'))->get());
+        return response()->json($apps);
+    }
+
+    public function export(Request $request)
+    {
+        $apps = $this->filtered_applications($request)->with('company')->get();
+
+        return response()->streamDownload(fn () => $this->write_CSV($apps), 'applications.csv', ['Content-Type' => 'text/csv']);
     }
 
     public function store(Request $request)
@@ -148,6 +146,36 @@ class ApplicationController extends Controller
             'type' => 'status',
             'note' => "Status: {$oldStatus} -> {$newStatus}",
         ]);
+    }
+
+    private function filtered_applications(Request $request)
+    {
+        $status = $request->query('status');
+        $companyId = $request->query('company_id');
+        $search = $request->query('search');
+
+        $query = $request->user()->applications()
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
+            ->when($search, fn ($q) => $q->where(function ($qq) use ($search) {
+                $qq->where('position', 'like', "%{$search}%")
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$search}%"));
+            }));
+
+        return $this->sort_applications($query, $request->query('sort'));
+    }
+
+    private function write_CSV($apps): void
+    {
+        $csv = fopen('php://output', 'w');
+        fputcsv($csv, ['company', 'position', 'status', 'location', 'salary', 'link', 'applied_date', 'notes']);
+        foreach ($apps as $app) {
+            fputcsv($csv, [
+                $app->company->name, $app->position, $app->status, $app->location,
+                $app->salary, $app->link, $app->applied_date?->toDateString(), $app->notes,
+            ]);
+        }
+        fclose($csv);
     }
 
     private function sort_applications($query, ?string $sort)

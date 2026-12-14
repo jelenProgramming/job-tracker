@@ -185,3 +185,19 @@ test('an unknown sort column falls back to newest first instead of erroring', fu
 
     $this->getJson('/api/applications?sort=user_id')->assertStatus(200)->assertJsonCount(1);
 });
+
+test('export downloads the filtered applications as csv', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create(['name' => 'Acme']);
+    Application::factory()->for($user)->for($company)->create(['position' => 'Backend dev', 'status' => 'applied', 'applied_date' => '2026-04-02']);
+    Application::factory()->for($user)->for($company)->create(['position' => 'Wishlist only', 'status' => 'wishlist']);
+
+    Sanctum::actingAs($user);
+
+    $response = $this->get('/api/applications/export?status=applied');
+    $response->assertStatus(200)->assertHeader('Content-Type', 'text/csv; charset=utf-8');
+    $lines = explode("\n", trim($response->streamedContent()));
+
+    expect($lines)->toHaveCount(2);
+    expect(str_getcsv($lines[1]))->toContain('Acme', 'Backend dev', 'applied', '2026-04-02');
+});

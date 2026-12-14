@@ -20,6 +20,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/companies/{company}', [CompanyController::class, 'destroy']);
 
     Route::get('/applications', [ApplicationController::class, 'index']);
+    Route::get('/applications/export', [ApplicationController::class, 'export']); // before {application}, or "export" is taken as an id
     Route::post('/applications', [ApplicationController::class, 'store']);
     Route::get('/applications/{application}', [ApplicationController::class, 'show']);
     Route::put('/applications/{application}', [ApplicationController::class, 'update']);

@@ -57,6 +57,7 @@ Authenticated (`Authorization: Bearer <token>`):
 | DELETE | `/api/companies/{id}`                 | Delete company                       |
 | GET    | `/api/applications`                   | List + filter (`?status=`, `?company_id=`, `?search=`), `?sort=applied_date` or `position` (`-` for descending) |
 | POST   | `/api/applications`                   | Create application                   |
+| GET    | `/api/applications/export`            | Same list and params, as a CSV download |
 | GET    | `/api/applications/{id}`              | One application + timeline           |
 | PUT    | `/api/applications/{id}`              | Update application                   |
 | PATCH  | `/api/applications/{id}/status`       | Change status (logs a timeline event)|
