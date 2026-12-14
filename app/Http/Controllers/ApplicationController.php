@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 class ApplicationController extends Controller
 {
+    private const SORTABLE = ['applied_date', 'position', 'created_at']; // status is a string, it would sort alphabetically, not by pipeline
+
     public function index(Request $request)
     {
         $status = $request->query('status');
@@ -24,11 +26,9 @@ class ApplicationController extends Controller
             ->when($search, fn ($q) => $q->where(function ($qq) use ($search) {
                 $qq->where('position', 'like', "%{$search}%")
                     ->orWhereHas('company', fn ($c) => $c->where('name', 'like', "%{$search}%"));
-            }))
-            ->latest()
-            ->get();
+            }));
 
-        return response()->json($apps);
+        return response()->json($this->sort_applications($apps, $request->query('sort'))->get());
     }
 
     public function store(Request $request)
@@ -148,6 +148,16 @@ class ApplicationController extends Controller
             'type' => 'status',
             'note' => "Status: {$oldStatus} -> {$newStatus}",
         ]);
+    }
+
+    private function sort_applications($query, ?string $sort)
+    {
+        $column = ltrim((string) $sort, '-');
+        if (! in_array($column, self::SORTABLE)) {
+            return $query->latest(); // no or unknown sort keeps newest first
+        }
+
+        return $query->orderBy($column, str_starts_with($sort, '-') ? 'desc' : 'asc');
     }
 
     private function timeline_response(Application $application)

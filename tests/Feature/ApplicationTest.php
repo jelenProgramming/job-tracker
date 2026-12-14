@@ -160,3 +160,28 @@ test('the applications list includes each application\'s timeline events', funct
         ->assertJsonCount(1, '0.events')
         ->assertJsonPath('0.events.0.note', 'called HR');
 });
+
+test('applications can be sorted by applied date, minus for descending', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create();
+    Application::factory()->for($user)->for($company)->create(['position' => 'middle', 'applied_date' => '2026-03-10']);
+    Application::factory()->for($user)->for($company)->create(['position' => 'oldest', 'applied_date' => '2026-01-05']);
+    Application::factory()->for($user)->for($company)->create(['position' => 'newest', 'applied_date' => '2026-05-20']);
+
+    Sanctum::actingAs($user);
+
+    expect($this->getJson('/api/applications?sort=applied_date')->json('*.position'))
+        ->toBe(['oldest', 'middle', 'newest']);
+    expect($this->getJson('/api/applications?sort=-applied_date')->json('*.position'))
+        ->toBe(['newest', 'middle', 'oldest']);
+});
+
+test('an unknown sort column falls back to newest first instead of erroring', function () {
+    $user = User::factory()->create();
+    $company = Company::factory()->for($user)->create();
+    Application::factory()->for($user)->for($company)->create();
+
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/applications?sort=user_id')->assertStatus(200)->assertJsonCount(1);
+});
