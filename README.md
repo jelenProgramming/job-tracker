@@ -95,7 +95,7 @@ migrations and then serves the app in-process through `router.php`
 
 ### Railway
 
-Push to its own GitHub repo, deploy on Railway (uses `nixpacks.toml`). Set
+Deploy on Railway (uses `nixpacks.toml`). Set
 `APP_KEY` (`php artisan key:generate --show`), `APP_ENV=production`,
 `APP_DEBUG=false`. Add a Railway Postgres for persistent data. Then point the
 frontend's `VITE_API_URL` at the Railway URL.
